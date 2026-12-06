@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import AccountActions from '@/components/account-actions';
+import { useAccount } from '@/components/account-provider';
 import { GameCard, GameCardDialog } from '@/components/game-card';
+import { useLibrary } from '@/lib/use-library';
 
 const priceOptions = [
   { id: 'free', name: 'Free' },
@@ -38,13 +40,27 @@ function CatalogFilter({ name, label, placeholder, options, disabled }) {
 }
 
 export default function Home() {
-  const [games, setGames] = useState(null);
-  const [error, setError] = useState(false);
+  const { user } = useAccount();
+  const [result, setResult] = useState(null);
   const [search, setSearch] = useState({});
+  const [ownedOnly, setOwnedOnly] = useState(false);
   const [filters, setFilters] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterError, setFilterError] = useState(false);
   const [selectedGame, setSelectedGame] = useState(null);
+  const { games: libraryGames } = useLibrary(user);
+  const ownedGameIds = new Set(libraryGames.map((game) => game.game_id));
+  const ownedViewer = ownedOnly ? user : null;
+  const currentResult =
+    result?.search === search &&
+    result.ownedOnly === ownedOnly &&
+    result.viewer === ownedViewer
+      ? result
+      : null;
+  const games = currentResult?.games ?? null;
+  const error = currentResult?.status === 'error';
+  const requiresSignIn =
+    ownedOnly && (user === null || currentResult?.status === 'signed-out');
   const catalogRef = useRef(null);
   const hasSearch = Object.values(search).some(Boolean);
   const activeFilterCount = ['genre', 'developer', 'price', 'year'].filter(
@@ -75,12 +91,6 @@ export default function Home() {
     catalog.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
   }
 
-  function loadSearch(criteria) {
-    setGames(null);
-    setError(false);
-    setSearch(criteria);
-  }
-
   useEffect(() => {
     const controller = new AbortController();
 
@@ -102,25 +112,34 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (ownedOnly && !ownedViewer) return;
     const controller = new AbortController();
+    const request = { search, ownedOnly, viewer: ownedViewer };
 
     async function loadCatalog() {
       try {
         const params = new URLSearchParams(search);
+        if (ownedOnly) params.set('owned', '1');
         const response = await fetch(`/api/games?${params}`, {
           signal: controller.signal,
         });
+        if (ownedOnly && response.status === 401) {
+          if (!controller.signal.aborted)
+            setResult({ ...request, status: 'signed-out' });
+          return;
+        }
         if (!response.ok) throw new Error('Catalog request failed');
-        const results = await response.json();
-        if (!controller.signal.aborted) setGames(results);
+        const games = await response.json();
+        if (!controller.signal.aborted) setResult({ ...request, games });
       } catch {
-        if (!controller.signal.aborted) setError(true);
+        if (!controller.signal.aborted)
+          setResult({ ...request, status: 'error' });
       }
     }
 
     loadCatalog();
     return () => controller.abort();
-  }, [search]);
+  }, [search, ownedOnly, ownedViewer]);
 
   return (
     <main className='mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:py-16'>
@@ -169,13 +188,13 @@ export default function Home() {
           role='search'
           aria-label='Game catalog'
           className='mb-5'
-          onReset={() => loadSearch({})}
+          onReset={() => setSearch({})}
           onSubmit={(event) => {
             event.preventDefault();
             const values = Object.fromEntries(
               new FormData(event.currentTarget),
             );
-            loadSearch({ ...values, q: values.q.trim() });
+            setSearch({ ...values, q: values.q.trim() });
           }}>
           <div>
             <label
@@ -183,32 +202,43 @@ export default function Home() {
               className='mb-2 block text-sm font-medium'>
               Search by title, genre, or developer
             </label>
-            <div className='flex items-center gap-2'>
-              <input
-                id='game-search'
-                type='search'
-                name='q'
-                maxLength={150}
-                placeholder='Try Orbit, Puzzle, or Northstar Games'
-                className='min-h-11 min-w-0 flex-1 rounded-md border border-muted/50 bg-surface px-3 text-foreground placeholder:text-muted sm:max-w-md'
-              />
-              <button
-                type='submit'
-                className='min-h-11 shrink-0 cursor-pointer rounded-md bg-accent-deep px-3 text-sm font-semibold transition-colors hover:bg-[#922029] sm:px-4'>
-                Search
-              </button>
-              <button
-                type='button'
-                aria-expanded={filtersOpen}
-                aria-controls='catalog-filters'
-                className='ml-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-line px-3 text-sm font-semibold transition-colors hover:bg-surface sm:gap-2.5 sm:px-4'
-                onClick={() => setFiltersOpen((open) => !open)}>
-                Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
-                <span
-                  aria-hidden='true'
-                  className={`size-2 border-r-2 border-b-2 border-muted transition-[rotate,margin] duration-300 motion-reduce:transition-none ${filtersOpen ? 'mt-1 rotate-[-135deg]' : '-mt-1 rotate-45'}`}
+            <div className='flex flex-wrap items-center gap-2'>
+              <div className='flex min-w-0 flex-[1_1_10rem] items-center gap-2 sm:max-w-132'>
+                <input
+                  id='game-search'
+                  type='search'
+                  name='q'
+                  maxLength={150}
+                  placeholder='Try Orbit, Puzzle, or Northstar Games'
+                  className='min-h-11 min-w-0 flex-1 rounded-md border border-muted/50 bg-surface px-3 text-foreground placeholder:text-muted'
                 />
-              </button>
+                <button
+                  type='submit'
+                  className='min-h-11 shrink-0 cursor-pointer rounded-md bg-accent-deep px-3 text-sm font-semibold transition-colors hover:bg-[#922029] sm:px-4'>
+                  Search
+                </button>
+              </div>
+              <div className='ml-auto flex items-center gap-2'>
+                <button
+                  type='button'
+                  aria-expanded={filtersOpen}
+                  aria-controls='catalog-filters'
+                  className='inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-line px-3 text-sm font-semibold transition-colors hover:bg-surface sm:gap-2.5 sm:px-4'
+                  onClick={() => setFiltersOpen((open) => !open)}>
+                  Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+                  <span
+                    aria-hidden='true'
+                    className={`size-2 border-r-2 border-b-2 border-muted transition-[rotate,margin] duration-300 motion-reduce:transition-none ${filtersOpen ? 'mt-1 rotate-[-135deg]' : '-mt-1 rotate-45'}`}
+                  />
+                </button>
+                <button
+                  type='button'
+                  aria-pressed={ownedOnly}
+                  className='min-h-11 cursor-pointer rounded-md border border-line px-3 text-sm font-semibold transition-colors hover:bg-surface aria-pressed:border-accent aria-pressed:bg-accent-deep aria-pressed:hover:bg-[#922029] sm:px-4'
+                  onClick={() => setOwnedOnly((enabled) => !enabled)}>
+                  Owned
+                </button>
+              </div>
             </div>
           </div>
           {hasSearch && (
@@ -279,27 +309,41 @@ export default function Home() {
             try again.
           </p>
         )}
-        {!error && (
+        {requiresSignIn && (
+          <p
+            role='status'
+            className='text-sm text-muted'>
+            Sign in to view your owned games.
+          </p>
+        )}
+        {!error && !requiresSignIn && (
           <p
             role='status'
             className='mb-4 text-sm wrap-break-word text-muted'>
             {games === null
               ? 'Loading games…'
-              : `${games.length} ${games.length === 1 ? 'game' : 'games'} ${hasSearch ? 'found' : 'available'}.`}
+              : `${games.length} ${ownedOnly ? 'owned ' : ''}${games.length === 1 ? 'game' : 'games'} ${hasSearch || ownedOnly ? 'found' : 'available'}.`}
           </p>
         )}
 
         {games?.length > 0 && (
           <ul className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-            {games.map(({ game_id, title }) => (
+            {games.map(({ game_id, title, is_active }) => (
               <li
                 key={game_id}
                 className='min-w-0'>
                 <GameCard
                   title={title}
+                  owned={ownedOnly || ownedGameIds.has(game_id)}
+                  delisted={!is_active}
                   selected={selectedGame?.id === game_id}
                   onOpen={(trigger) =>
-                    setSelectedGame({ id: game_id, title, trigger })
+                    setSelectedGame({
+                      id: game_id,
+                      title,
+                      trigger,
+                      delisted: !is_active,
+                    })
                   }
                 />
               </li>
@@ -312,6 +356,9 @@ export default function Home() {
           key={selectedGame.id}
           gameId={selectedGame.id}
           title={selectedGame.title}
+          owned={ownedOnly || ownedGameIds.has(selectedGame.id)}
+          delisted={selectedGame.delisted}
+          libraryView={ownedOnly}
           trigger={selectedGame.trigger}
           onClose={() => setSelectedGame(null)}
         />

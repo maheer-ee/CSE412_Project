@@ -1,4 +1,5 @@
 import { Geist, Geist_Mono, Tektur } from 'next/font/google';
+import { AccountProvider } from '@/components/account-provider';
 import './globals.css';
 
 const geistSans = Geist({
@@ -26,7 +27,9 @@ export default function RootLayout({ children }) {
     <html
       lang='en'
       className={`${geistSans.variable} ${geistMono.variable} ${tektur.variable} h-full antialiased`}>
-      <body className='min-h-full flex flex-col'>{children}</body>
+      <body className='min-h-full flex flex-col'>
+        <AccountProvider>{children}</AccountProvider>
+      </body>
     </html>
   );
 }

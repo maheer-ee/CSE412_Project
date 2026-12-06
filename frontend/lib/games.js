@@ -4,10 +4,10 @@ export function isCatalogId(id) {
   return /^[1-9]\d{0,9}$/.test(id) && Number(id) <= 2147483647;
 }
 
-export async function findGame(id) {
-  const { rows } = await pool.query(
+export async function findGame(id, database = pool, libraryUserId = null) {
+  const { rows } = await database.query(
     `
-    SELECT g.title, g.description, g.price, to_char(g.release_date, 'YYYY-MM-DD') AS release_date,
+    SELECT g.title, g.description, g.price, g.is_active, to_char(g.release_date, 'YYYY-MM-DD') AS release_date,
       ARRAY(
         SELECT d.name
         FROM game_developer gd JOIN developer d USING (developer_id)
@@ -34,9 +34,12 @@ export async function findGame(id) {
       FROM review r JOIN users u USING (user_id)
       WHERE r.game_id = g.game_id
     ) ratings
-    WHERE g.game_id = $1 AND g.is_active = TRUE
+    WHERE g.game_id = $1
+      AND (($2::int IS NULL AND g.is_active) OR EXISTS (
+        SELECT 1 FROM library l WHERE l.game_id = g.game_id AND l.user_id = $2
+      ))
   `,
-    [id],
+    [id, libraryUserId],
   );
 
   return rows[0];

@@ -3,15 +3,23 @@
 import { useEffect, useState } from 'react';
 import CardDialog from '@/components/card-dialog';
 import GameDetailsContent from '@/components/game-details';
+import LibraryBadge from '@/components/library-badge';
 
-function CardFront({ title }) {
+function CardFront({ title, owned, delisted }) {
   return (
     <span className='game-card-front'>
-      <span
-        className='game-card-stripe bg-gamehub-stripes'
-        aria-hidden='true'
-      />
-      <span className='font-display text-xl leading-snug font-semibold wrap-break-word'>
+      <span className='mb-auto flex w-full flex-wrap items-center justify-between gap-2'>
+        <span
+          className='game-card-stripe bg-gamehub-stripes'
+          aria-hidden='true'
+        />
+        {(owned || delisted) && (
+          <LibraryBadge>
+            {delisted ? 'Delisted' : 'In your library'}
+          </LibraryBadge>
+        )}
+      </span>
+      <span className='mt-4 font-display text-xl leading-snug font-semibold wrap-break-word'>
         {title}
       </span>
       <span className='mt-2 text-sm text-muted'>View details</span>
@@ -19,7 +27,13 @@ function CardFront({ title }) {
   );
 }
 
-export function GameCard({ title, selected, onOpen }) {
+export function GameCard({
+  title,
+  selected,
+  onOpen,
+  owned = false,
+  delisted = false,
+}) {
   return (
     <button
       type='button'
@@ -27,12 +41,24 @@ export function GameCard({ title, selected, onOpen }) {
       data-selected={selected ? '' : undefined}
       className='game-card-trigger'
       onClick={(event) => onOpen(event.currentTarget)}>
-      <CardFront title={title} />
+      <CardFront
+        title={title}
+        owned={owned}
+        delisted={delisted}
+      />
     </button>
   );
 }
 
-export function GameCardDialog({ gameId, title, trigger, onClose }) {
+export function GameCardDialog({
+  gameId,
+  title,
+  trigger,
+  onClose,
+  owned = false,
+  delisted = false,
+  libraryView = false,
+}) {
   const [details, setDetails] = useState({ status: 'loading' });
 
   useEffect(() => {
@@ -40,10 +66,11 @@ export function GameCardDialog({ gameId, title, trigger, onClose }) {
 
     async function loadDetails() {
       try {
-        const response = await fetch(`/api/games/${gameId}`, {
+        const endpoint = `/api/games/${gameId}${libraryView ? '?view=library' : ''}`;
+        const response = await fetch(endpoint, {
           signal: controller.signal,
         });
-        if (response.status === 404) {
+        if (response.status === 404 || response.status === 401) {
           if (!controller.signal.aborted) setDetails({ status: 'unavailable' });
           return;
         }
@@ -57,14 +84,20 @@ export function GameCardDialog({ gameId, title, trigger, onClose }) {
 
     loadDetails();
     return () => controller.abort();
-  }, [gameId]);
+  }, [gameId, libraryView]);
 
   return (
     <CardDialog
       trigger={trigger}
       label={`${title} details`}
       regionLabel='Game information'
-      front={<CardFront title={title} />}
+      front={
+        <CardFront
+          title={title}
+          owned={owned && !libraryView}
+          delisted={delisted}
+        />
+      }
       onClose={onClose}>
       {details.status === 'loading' && (
         <p
@@ -77,7 +110,9 @@ export function GameCardDialog({ gameId, title, trigger, onClose }) {
         <p
           role='status'
           className='text-muted'>
-          This game is unavailable in the catalog.
+          {libraryView
+            ? 'This game is unavailable in your library.'
+            : 'This game is unavailable in the catalog.'}
         </p>
       )}
       {details.status === 'error' && (
@@ -89,7 +124,9 @@ export function GameCardDialog({ gameId, title, trigger, onClose }) {
       )}
       {details.status === 'ready' && (
         <GameDetailsContent
+          gameId={gameId}
           game={details.game}
+          owned={owned || libraryView}
           compact
         />
       )}

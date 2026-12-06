@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
 import pool from '@/lib/db';
 import { isCatalogId } from '@/lib/games';
 
@@ -11,6 +12,8 @@ export async function GET(request) {
   const developer = params.get('developer') || null;
   const price = params.get('price') || null;
   const year = params.get('year') || null;
+  const ownedOnly = params.get('owned') === '1';
+  const headers = ownedOnly ? { 'Cache-Control': 'no-store' } : {};
 
   if (
     (genre && !isCatalogId(genre)) ||
@@ -21,11 +24,24 @@ export async function GET(request) {
     return Response.json({ error: 'Invalid catalog filter' }, { status: 400 });
   }
 
+  const user = ownedOnly ? await getCurrentUser(request) : null;
+  if (ownedOnly && !user) {
+    return Response.json(
+      { error: 'Sign in to view your owned games.' },
+      { status: 401, headers },
+    );
+  }
+
   const { rows } = await pool.query(
     `
-    SELECT g.game_id, g.title, g.description, g.price
+    SELECT g.game_id, g.title, g.description, g.price, g.is_active
     FROM game g
-    WHERE g.is_active
+    WHERE (
+      ($6::int IS NULL AND g.is_active)
+      OR EXISTS (
+        SELECT 1 FROM library l WHERE l.game_id = g.game_id AND l.user_id = $6
+      )
+    )
       AND (
         strpos(lower(g.title), lower($1)) > 0
         OR EXISTS (
@@ -54,8 +70,8 @@ export async function GET(request) {
       AND ($5::int IS NULL OR EXTRACT(YEAR FROM g.release_date) = $5::int)
     ORDER BY g.title, g.game_id
   `,
-    [query, genre, developer, price, year],
+    [query, genre, developer, price, year, user?.user_id ?? null],
   );
 
-  return Response.json(rows);
+  return Response.json(rows, { headers });
 }

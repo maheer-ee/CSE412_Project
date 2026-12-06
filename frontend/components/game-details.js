@@ -1,39 +1,14 @@
-import { useId } from 'react';
-import { formatPrice } from '@/lib/format';
+import GameReviews from '@/components/game-reviews';
+import LibraryBadge from '@/components/library-badge';
+import { formatDate, formatPrice } from '@/lib/format';
 
-const dateFormatter = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-});
-
-function formatDate(date) {
-  return dateFormatter.format(new Date(date));
-}
-
-function RatingStars({ rating }) {
-  return (
-    <span
-      aria-hidden='true'
-      className='inline-flex shrink-0 gap-0.5'>
-      {Array.from({ length: 5 }, (_, index) => {
-        const fill = Math.max(0, Math.min(1, Number(rating) - index));
-        return (
-          <span
-            key={index}
-            className='rating-star'
-            style={{ '--rating-fill': `${fill * 100}%` }}
-          />
-        );
-      })}
-    </span>
-  );
-}
-
-export default function GameDetailsContent({ game, compact = false }) {
+export default function GameDetailsContent({
+  gameId,
+  game,
+  compact = false,
+  owned = false,
+}) {
   const Title = compact ? 'h2' : 'h1';
-  const ReviewHeading = compact ? 'h3' : 'h2';
-  const ReviewerHeading = compact ? 'h4' : 'h3';
-  const reviewsId = useId();
 
   return (
     <>
@@ -52,6 +27,12 @@ export default function GameDetailsContent({ game, compact = false }) {
             }>
             {game.title}
           </Title>
+          {(owned || !game.is_active) && (
+            <div className='mt-3 flex flex-wrap gap-2'>
+              {owned && <LibraryBadge>In your library</LibraryBadge>}
+              {!game.is_active && <LibraryBadge>Delisted</LibraryBadge>}
+            </div>
+          )}
           <div
             aria-hidden='true'
             className='mt-5 h-0.5 w-12 bg-accent'
@@ -101,60 +82,12 @@ export default function GameDetailsContent({ game, compact = false }) {
         </dl>
       </article>
 
-      <section
-        aria-labelledby={reviewsId}
-        className={compact ? 'mt-6' : 'mt-10'}>
-        <ReviewHeading
-          id={reviewsId}
-          className='font-display text-2xl font-bold tracking-tight sm:text-3xl'>
-          Player Reviews
-        </ReviewHeading>
-        {game.reviews.length === 0 ? (
-          <p className='mt-3 text-muted'>No player reviews yet.</p>
-        ) : (
-          <>
-            <p className='mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted'>
-              <RatingStars rating={game.average_rating} />
-              <span className='font-semibold tabular-nums text-foreground'>
-                {game.average_rating} out of 5
-              </span>
-              {' · '}
-              {game.reviews.length}{' '}
-              {game.reviews.length === 1 ? 'review' : 'reviews'}
-            </p>
-            <ul
-              className={
-                compact
-                  ? 'mt-3 divide-y divide-line border-y border-line'
-                  : 'mt-4 divide-y divide-line rounded-xl border border-line bg-surface'
-              }>
-              {game.reviews.map((review) => (
-                <li
-                  key={review.id}
-                  className={compact ? 'py-3' : 'p-5 sm:px-6'}>
-                  <div className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1'>
-                    <ReviewerHeading className='font-semibold wrap-break-word'>
-                      {review.username}
-                    </ReviewerHeading>
-                    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums text-muted'>
-                      <RatingStars rating={review.rating} />
-                      <span className='sr-only'>{review.rating} out of 5</span>
-                      <time dateTime={review.date}>
-                        {formatDate(review.date)}
-                      </time>
-                    </p>
-                  </div>
-                  {review.text && (
-                    <p className='mt-2 max-w-[65ch] leading-relaxed wrap-break-word text-muted'>
-                      {review.text}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+      <GameReviews
+        key={gameId}
+        gameId={gameId}
+        game={game}
+        compact={compact}
+      />
     </>
   );
 }

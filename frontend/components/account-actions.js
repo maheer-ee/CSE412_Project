@@ -1,47 +1,24 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useAccount } from '@/components/account-provider';
 import CardDialog from '@/components/card-dialog';
 import SignInForm from '@/components/sign-in-form';
 
 export default function AccountActions() {
-  const [user, setUser] = useState(null);
+  const { user, updateUser, sessionError } = useAccount();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   const [trigger, setTrigger] = useState(null);
-  const sessionRequest = useRef(null);
   const showSignOut = user && !trigger;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    sessionRequest.current = controller;
-
-    async function loadSession() {
-      try {
-        const response = await fetch('/api/auth/session', {
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('Session check failed');
-        const { user } = await response.json();
-        if (!controller.signal.aborted) setUser(user);
-      } catch {
-        if (!controller.signal.aborted)
-          setError('Could not check sign-in status.');
-      }
-    }
-
-    loadSession();
-    return () => controller.abort();
-  }, []);
-
   async function signOut() {
-    sessionRequest.current?.abort();
     setError('');
     setSigningOut(true);
     try {
       const response = await fetch('/api/auth/sign-out', { method: 'POST' });
       if (!response.ok) throw new Error('Sign-out failed');
-      setUser(null);
+      updateUser(null);
     } catch {
       setError('Could not sign out. Try again.');
     } finally {
@@ -71,15 +48,14 @@ export default function AccountActions() {
       </button>
       {showSignOut && (
         <p className='min-w-0 text-sm wrap-break-word text-muted'>
-          Signed in as{' '}
-          <strong className='text-foreground'>{user.username}</strong>
+          Welcome, <strong className='text-foreground'>{user.username}!</strong>
         </p>
       )}
-      {error && (
+      {(error || sessionError) && (
         <p
           role='alert'
           className='text-sm text-muted'>
-          {error}
+          {error || sessionError}
         </p>
       )}
       {trigger && (
@@ -98,12 +74,7 @@ export default function AccountActions() {
           <h2 className='font-display text-3xl font-bold tracking-tight'>
             Sign in to GameHub
           </h2>
-          <SignInForm
-            onSignedIn={(account) => {
-              sessionRequest.current?.abort();
-              setUser(account);
-            }}
-          />
+          <SignInForm onSignedIn={updateUser} />
         </CardDialog>
       )}
     </nav>

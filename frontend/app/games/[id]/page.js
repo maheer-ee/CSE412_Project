@@ -23,7 +23,12 @@ async function GameDetails({ params }) {
   }
   if (!game) notFound();
 
-  return <GameDetailsContent game={game} />;
+  return (
+    <GameDetailsContent
+      gameId={id}
+      game={game}
+    />
+  );
 }
 
 export default function GamePage({ params }) {
