@@ -1,66 +1,98 @@
 # GameHub
 
-GameHub is a CSE 412 project by Group 13. The current app displays the active
-games in a PostgreSQL catalog, with each game's title, description, and price.
-The interface uses React and Tailwind CSS, and a Next.js route handler retrieves
-the catalog through node-postgres (`pg`). The seeded demo player can sign in
-and sign out from the catalog.
+GameHub is a video game marketplace and personal library built by Group 13
+for CSE 412. The app uses Next.js, React, and Tailwind CSS. Next.js route
+handlers connect to the Phase 2 PostgreSQL database through node-postgres
+(`pg`).
+
+## Features
+
+- **Browse and search.** Search by title, genre, or developer. Open **Filters**
+  to narrow results by genre, developer, price, or release year. Flip a game
+  card to see its details and player reviews.
+- **Sign in and view owned games.** Sign in from the home page. Games in your
+  library are marked **In your library**. Select **Owned** to show only those
+  games, including delisted games you still own.
+- **Buy and refund games.** Use **Buy game** for a paid game or **Add to
+  library** for a free game. A single database transaction records the purchase
+  price and grants ownership. Duplicate requests cannot create duplicate
+  purchases. **Refund purchase** or **Remove from library** lets you confirm
+  removal. The purchase record is marked `Cancelled`. Removal takes the game
+  out of your library and deletes its recorded playtime and any review you
+  posted for it. Purchases and refunds are simulated.
+- **Review owned games.** Write, edit, or delete your review for a listed game
+  you own. Reviews use a five-star rating.
+- **Manage the catalog.** Admins can use **Manage catalog** on the home page
+  to add games, edit their details and existing developer and genre assignments,
+  and delist or relist games. Delisting hides a game from the public catalog
+  while preserving existing owners' access through **Owned**.
 
 ## Repository layout
 
-| Path                              | Contents                                                      |
-| --------------------------------- | ------------------------------------------------------------- |
-| `frontend/`                       | Next.js app, Tailwind theme, and API                          |
-| `frontend/app/api/games/route.js` | `GET /api/games`, which returns active games ordered by title |
-| `frontend/lib/db.js`              | PostgreSQL connection pool                                    |
-| `frontend/scripts/setup-db.mjs`   | Automated database setup and population                       |
-| `database/setup_schema/`          | Table definitions and constraints                             |
-| `database/populate_data/`         | Sample data                                                   |
-| `database/check_population.sql`   | Queries that verify the sample data                           |
+| Path | Contents |
+| --- | --- |
+| [`frontend/app/`](frontend/app/) | Home page, theme, and API route handlers |
+| [`frontend/components/`](frontend/components/) | Game cards, account controls, reviews, purchases, and catalog manager |
+| [`frontend/lib/`](frontend/lib/) | PostgreSQL connection and shared application code |
+| [`frontend/scripts/`](frontend/scripts/) | Database and account setup |
+| [`database/setup_schema/`](database/setup_schema/) | Phase 2 table definitions and constraints |
+| [`database/populate_data/`](database/populate_data/) | Sample data |
+| [`database/check_population.sql`](database/check_population.sql) | Queries for verifying the sample data |
 
 ## Run locally
 
 Use Node.js 22, npm, and PostgreSQL. Start the PostgreSQL server before
 running the database setup command.
 
-### Start the app
-
-Create `frontend/.env.local` with your PostgreSQL connection string:
+Create `frontend/.env.local` and add your PostgreSQL connection string.
 
 ```dotenv
 DATABASE_URL=postgresql://YOUR_DB_USER:YOUR_PASSWORD@localhost:5432/gamehub_phase3
 ```
 
-Percent-encode reserved characters in the username or password. Keep
-`.env.local` private.
+Percent-encode reserved characters in the username or password. Git ignores
+`.env.local`, which contains local credentials and the session secret.
 
 If the database in `DATABASE_URL` does not exist, `npm run db:setup` creates
-it and loads the sample data. The configured PostgreSQL user needs permission
-to create databases. If that user lacks permission, ask a PostgreSQL admin
-to create an empty database with that user as its owner, then run the same
-setup command.
+it and loads the sample data. If your PostgreSQL user cannot create databases,
+have a PostgreSQL admin create an empty database owned by that user before
+running setup. The setup command preserves an existing, fully initialized
+GameHub database.
 
-From the repository root:
+From the repository root, run these commands in Command Prompt.
 
 ```cmd
 cd frontend
 npm ci
 npm run db:setup
-npm run auth:setup
+npm run auth:setup -- --admin
 npm run dev
 ```
 
-Open [GameHub](http://localhost:3000) to view the catalog. Open
-[`/api/games`](http://localhost:3000/api/games) to verify that the API returns
-the 10 seeded games as JSON.
+Open the home page and select **Sign in**. [GameHub on localhost](http://localhost:3000)
 
-### Demo sign-in
+### Local accounts
 
-Run `npm run auth:setup` from `frontend/` after loading the sample database.
-The command sets a local session secret and initializes the seeded
-`gridrunner` account if it still has its placeholder password. It preserves
-an existing password. On first setup, the generated demo password is saved
-as `GAMEHUB_DEMO_PASSWORD` in `frontend/.env.local`.
+The setup command initializes the seeded player, creates the local admin, and
+generates a session secret when needed. It saves generated passwords in
+`frontend/.env.local` and preserves existing account passwords.
 
-Select **Sign in**, enter `gridrunner` and that password, then use **Sign out**
-in the catalog to end the browser session.
+| Account | Username | Password in `.env.local` |
+| --- | --- | --- |
+| Player | `gridrunner` | `GAMEHUB_DEMO_PASSWORD` |
+| Admin | `catalogadmin` | `GAMEHUB_ADMIN_PASSWORD` |
+
+For player-only setup, use `npm run auth:setup`. Sign out before switching
+accounts.
+
+## Demonstrate database operations
+
+| Operation | Home-page workflow |
+| --- | --- |
+| Query | Search or filter the catalog, open a game card, or select **Owned**. |
+| Insert | Buy a game to create a purchase and library entry, or select **Add game** as an admin. |
+| Update | Edit your review, or edit a game's price as an admin. |
+| Delete | Select **Delete review** on a review you posted, then confirm. |
+
+For an end-to-end player demo, acquire a listed game, find it under
+**Owned**, then write, edit, and delete a review from its card.

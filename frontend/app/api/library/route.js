@@ -18,8 +18,17 @@ export async function GET(request) {
 
     const { rows } = await pool.query(
       `
-      SELECT g.game_id, g.title, g.is_active
+      SELECT g.game_id, g.title, g.is_active, purchase.purchase_id,
+        purchase.price_at_purchase
       FROM library l JOIN game g USING (game_id)
+      LEFT JOIN LATERAL (
+        SELECT p.purchase_id, p.price_at_purchase
+        FROM purchase p
+        WHERE p.user_id = l.user_id AND p.game_id = l.game_id
+          AND p.status = 'Completed'
+        ORDER BY p.purchase_id DESC
+        LIMIT 1
+      ) purchase ON true
       WHERE l.user_id = $1
       ORDER BY lower(g.title), g.game_id
     `,

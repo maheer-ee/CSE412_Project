@@ -5,6 +5,8 @@ import pg from 'pg';
 import { hashPassword } from '../lib/password.mjs';
 
 const demoUsername = 'gridrunner';
+const adminUsername = 'catalogadmin';
+const setupAdmin = process.argv.slice(2).includes('--admin');
 const placeholder = 'demo-only-placeholder';
 const localEnvFile = new URL('../.env.local', import.meta.url);
 
@@ -63,6 +65,41 @@ async function setup() {
       passwordHash = await hashPassword(password);
     }
 
+    if (setupAdmin) {
+      const {
+        rows: [admin],
+      } = await client.query('SELECT role FROM users WHERE username = $1', [
+        adminUsername,
+      ]);
+      if (admin && admin.role !== 'Admin')
+        throw new Error(
+          'The catalogadmin username is already used by a player account.',
+        );
+
+      if (!admin) {
+        const configuredPassword =
+          process.env.GAMEHUB_ADMIN_PASSWORD || localEnv.GAMEHUB_ADMIN_PASSWORD;
+        const password =
+          configuredPassword || randomBytes(15).toString('base64url');
+        if (password.length < 12 || password.length > 128)
+          throw new Error(
+            'GAMEHUB_ADMIN_PASSWORD must be 12 to 128 characters.',
+          );
+
+        await client.query(
+          `INSERT INTO users (username, email, password, role)
+            VALUES ($1, $2, $3, 'Admin')`,
+          [
+            adminUsername,
+            'catalogadmin@example.invalid',
+            await hashPassword(password),
+          ],
+        );
+        if (!configuredPassword)
+          additions.push(`GAMEHUB_ADMIN_PASSWORD=${password}`);
+      }
+    }
+
     if (additions.length) {
       await appendFile(localEnvFile, `\n${additions.join('\n')}\n`, {
         mode: 0o600,
@@ -81,6 +118,10 @@ async function setup() {
         ? 'Demo sign-in is ready. Use gridrunner with GAMEHUB_DEMO_PASSWORD from your local configuration.'
         : 'The existing gridrunner password was preserved.',
     );
+    if (setupAdmin)
+      console.log(
+        'Admin sign-in is ready. Use catalogadmin with the admin password from your local configuration.',
+      );
   } finally {
     await client.end();
   }

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import AccountActions from '@/components/account-actions';
 import { useAccount } from '@/components/account-provider';
+import CatalogManager from '@/components/catalog-manager';
 import { GameCard, GameCardDialog } from '@/components/game-card';
-import { useLibrary } from '@/lib/use-library';
 
 const priceOptions = [
   { id: 'free', name: 'Free' },
@@ -40,7 +40,7 @@ function CatalogFilter({ name, label, placeholder, options, disabled }) {
 }
 
 export default function Home() {
-  const { user } = useAccount();
+  const { user, ownership, ownershipChanges } = useAccount();
   const [result, setResult] = useState(null);
   const [search, setSearch] = useState({});
   const [ownedOnly, setOwnedOnly] = useState(false);
@@ -48,16 +48,20 @@ export default function Home() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterError, setFilterError] = useState(false);
   const [selectedGame, setSelectedGame] = useState(null);
-  const { games: libraryGames } = useLibrary(user);
-  const ownedGameIds = new Set(libraryGames.map((game) => game.game_id));
+  const [catalogVersion, setCatalogVersion] = useState(0);
   const ownedViewer = ownedOnly ? user : null;
+  const catalogRevision = ownedOnly ? ownershipChanges : null;
   const currentResult =
     result?.search === search &&
     result.ownedOnly === ownedOnly &&
     result.viewer === ownedViewer
       ? result
       : null;
-  const games = currentResult?.games ?? null;
+  const games = ownedOnly
+    ? (currentResult?.games?.filter(
+        ({ game_id }) => ownership.get(game_id)?.owned !== false,
+      ) ?? null)
+    : (currentResult?.games ?? null);
   const error = currentResult?.status === 'error';
   const requiresSignIn =
     ownedOnly && (user === null || currentResult?.status === 'signed-out');
@@ -109,7 +113,7 @@ export default function Home() {
 
     loadFilters();
     return () => controller.abort();
-  }, []);
+  }, [catalogVersion]);
 
   useEffect(() => {
     if (ownedOnly && !ownedViewer) return;
@@ -139,7 +143,7 @@ export default function Home() {
 
     loadCatalog();
     return () => controller.abort();
-  }, [search, ownedOnly, ownedViewer]);
+  }, [search, ownedOnly, ownedViewer, catalogRevision, catalogVersion]);
 
   return (
     <main className='mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:py-16'>
@@ -172,6 +176,11 @@ export default function Home() {
         </p>
       </header>
 
+      {user?.role === 'Admin' && (
+        <CatalogManager
+          onChange={() => setCatalogVersion((previous) => previous + 1)}
+        />
+      )}
       <section
         id='catalog'
         ref={catalogRef}
@@ -334,7 +343,7 @@ export default function Home() {
                 className='min-w-0'>
                 <GameCard
                   title={title}
-                  owned={ownedOnly || ownedGameIds.has(game_id)}
+                  owned={ownedOnly || ownership.get(game_id)?.owned}
                   delisted={!is_active}
                   selected={selectedGame?.id === game_id}
                   onOpen={(trigger) =>
@@ -356,11 +365,15 @@ export default function Home() {
           key={selectedGame.id}
           gameId={selectedGame.id}
           title={selectedGame.title}
-          owned={ownedOnly || ownedGameIds.has(selectedGame.id)}
+          owned={ownership.get(selectedGame.id)?.owned ?? ownedOnly}
           delisted={selectedGame.delisted}
           libraryView={ownedOnly}
           trigger={selectedGame.trigger}
-          onClose={() => setSelectedGame(null)}
+          onClose={() => {
+            if (!selectedGame.trigger.isConnected)
+              catalogRef.current?.focus({ preventScroll: true });
+            setSelectedGame(null);
+          }}
         />
       )}
     </main>

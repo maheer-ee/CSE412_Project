@@ -1,13 +1,30 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useLibrary } from '@/lib/use-library';
 
 const AccountContext = createContext(null);
 
 export function AccountProvider({ children }) {
-  const [user, setUser] = useState(undefined);
+  const [{ user, ownershipChanges }, setAccount] = useState({
+    user: undefined,
+    ownershipChanges: new Map(),
+  });
   const [sessionError, setSessionError] = useState('');
   const sessionRequest = useRef(null);
+  const { games, status: libraryStatus } = useLibrary(user);
+  const ownership = new Map(
+    games.map(({ game_id, purchase_id, price_at_purchase }) => [
+      game_id,
+      {
+        owned: true,
+        purchase:
+          purchase_id === null ? null : { purchase_id, price_at_purchase },
+      },
+    ]),
+  );
+  for (const [gameId, change] of ownershipChanges)
+    ownership.set(gameId, change);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -20,10 +37,11 @@ export function AccountProvider({ children }) {
         });
         if (!response.ok) throw new Error('Session check failed');
         const { user } = await response.json();
-        if (!controller.signal.aborted) setUser(user);
+        if (!controller.signal.aborted)
+          setAccount({ user, ownershipChanges: new Map() });
       } catch {
         if (!controller.signal.aborted) {
-          setUser(null);
+          setAccount({ user: null, ownershipChanges: new Map() });
           setSessionError('Could not check sign-in status.');
         }
       }
@@ -36,11 +54,33 @@ export function AccountProvider({ children }) {
   function updateUser(account) {
     sessionRequest.current?.abort();
     setSessionError('');
-    setUser(account);
+    setAccount({ user: account, ownershipChanges: new Map() });
+  }
+
+  function noteOwnership(viewer, gameId, { owned, purchase }) {
+    setAccount((current) => {
+      if (current.user !== viewer) return current;
+      return {
+        user: viewer,
+        ownershipChanges: new Map(current.ownershipChanges).set(gameId, {
+          owned,
+          purchase,
+        }),
+      };
+    });
   }
 
   return (
-    <AccountContext.Provider value={{ user, updateUser, sessionError }}>
+    <AccountContext.Provider
+      value={{
+        user,
+        updateUser,
+        sessionError,
+        libraryStatus,
+        ownership,
+        ownershipChanges,
+        noteOwnership,
+      }}>
       {children}
     </AccountContext.Provider>
   );

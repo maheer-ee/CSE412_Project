@@ -126,7 +126,7 @@ export function GameCardDialog({
         <GameDetailsContent
           gameId={gameId}
           game={details.game}
-          owned={owned || libraryView}
+          owned={owned}
           compact
         />
       )}

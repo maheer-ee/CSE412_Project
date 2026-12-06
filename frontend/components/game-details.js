@@ -1,3 +1,8 @@
+'use client';
+
+import { useAccount } from '@/components/account-provider';
+import { useState } from 'react';
+import GamePurchase from '@/components/game-purchase';
 import GameReviews from '@/components/game-reviews';
 import LibraryBadge from '@/components/library-badge';
 import { formatDate, formatPrice } from '@/lib/format';
@@ -6,9 +11,16 @@ export default function GameDetailsContent({
   gameId,
   game,
   compact = false,
-  owned = false,
+  owned: knownOwned = false,
 }) {
   const Title = compact ? 'h2' : 'h1';
+  const { user, ownership, ownershipChanges } = useAccount();
+  const holding = ownership.get(Number(gameId));
+  const owned = holding?.owned ?? knownOwned;
+  const purchase = holding?.purchase;
+  const accountKey = user?.user_id ?? 'guest';
+  const change = ownershipChanges.get(Number(gameId));
+  const [refundReviews, setRefundReviews] = useState(null);
 
   return (
     <>
@@ -82,10 +94,23 @@ export default function GameDetailsContent({
         </dl>
       </article>
 
+      {(game.is_active || owned || change?.owned === false) && (
+        <GamePurchase
+          key={`${gameId}:${accountKey}`}
+          gameId={gameId}
+          price={game.price}
+          active={game.is_active}
+          owned={owned}
+          purchase={purchase}
+          onRefund={({ reviews, average_rating }) =>
+            setRefundReviews({ reviews, average_rating })
+          }
+        />
+      )}
       <GameReviews
-        key={gameId}
+        key={`${gameId}:${accountKey}:${change?.owned}:${purchase?.purchase_id}`}
         gameId={gameId}
-        game={game}
+        game={refundReviews ? { ...game, ...refundReviews } : game}
         compact={compact}
       />
     </>
