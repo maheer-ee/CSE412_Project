@@ -31,6 +31,11 @@ export async function GET(request) {
           'id', g.game_id, 'title', g.title, 'description', g.description,
           'price', g.price::text, 'releaseDate', to_char(g.release_date, 'YYYY-MM-DD'),
           'active', g.is_active,
+          'canDelete', NOT (
+            EXISTS (SELECT 1 FROM purchase p WHERE p.game_id = g.game_id)
+            OR EXISTS (SELECT 1 FROM library l WHERE l.game_id = g.game_id)
+            OR EXISTS (SELECT 1 FROM review r WHERE r.game_id = g.game_id)
+          ),
           'developerIds', ARRAY(
             SELECT gd.developer_id FROM game_developer gd WHERE gd.game_id = g.game_id
           ),
@@ -139,10 +144,25 @@ async function saveGame(client, id, game) {
   return respond({ id: gameId }, id ? 200 : 201);
 }
 
+async function deleteGame(client, id) {
+  // Take the game lock before touching its relationships, as purchases and edits do.
+  const game = await client.query(
+    'SELECT game_id FROM game WHERE game_id = $1 FOR UPDATE',
+    [id],
+  );
+  if (!game.rowCount) return respond({ error: 'Game unavailable.' }, 404);
+
+  await client.query('DELETE FROM game_developer WHERE game_id = $1', [id]);
+  await client.query('DELETE FROM game_genre WHERE game_id = $1', [id]);
+  await client.query('DELETE FROM game WHERE game_id = $1', [id]);
+  return respond({ id });
+}
+
 async function changeCatalog(request) {
   if (!isSameOrigin(request))
     return respond({ error: 'Request not allowed.' }, 403);
 
+  const deleting = request.method === 'DELETE';
   let client;
   try {
     const denied = await authorize(request);
@@ -150,8 +170,8 @@ async function changeCatalog(request) {
 
     const input = await request.json().catch(() => null);
     const editing = request.method === 'PATCH';
-    const id = editing ? input?.id : null;
-    if (editing && !validId(id))
+    const id = editing || deleting ? input?.id : null;
+    if ((editing || deleting) && !validId(id))
       return respond({ error: 'Select a valid game.' }, 400);
 
     if (editing && typeof input.active === 'boolean') {
@@ -164,8 +184,8 @@ async function changeCatalog(request) {
         : respond({ error: 'Game unavailable.' }, 404);
     }
 
-    const game = parseGame(input);
-    if (!game)
+    const game = deleting ? null : parseGame(input);
+    if (!deleting && !game)
       return respond(
         {
           error:
@@ -176,11 +196,21 @@ async function changeCatalog(request) {
 
     client = await pool.connect();
     await client.query('BEGIN');
-    const response = await saveGame(client, id, game);
+    const response = deleting
+      ? await deleteGame(client, id)
+      : await saveGame(client, id, game);
     await client.query(response.ok ? 'COMMIT' : 'ROLLBACK');
     return response;
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
+    if (error.code === '23503' && deleting)
+      return respond(
+        {
+          error:
+            'This game has player records. Delist it to hide it from the store.',
+        },
+        409,
+      );
     if (error.code === '23503')
       return respond(
         {
@@ -201,3 +231,4 @@ async function changeCatalog(request) {
 
 export const POST = changeCatalog;
 export const PATCH = changeCatalog;
+export const DELETE = changeCatalog;

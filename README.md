@@ -22,10 +22,12 @@ handlers connect to the Phase 2 PostgreSQL database through node-postgres
   posted for it. Purchases and refunds are simulated.
 - **Review owned games.** Write, edit, or delete your review for a listed game
   you own. Reviews use a five-star rating.
-- **Manage the catalog.** Admins can use **Manage catalog** on the home page
-  to add games, edit their details and existing developer and genre assignments,
-  and delist or relist games. Delisting hides a game from the public catalog
-  while preserving existing owners' access through **Owned**.
+- **Manage the catalog.** Admins can open **Manage catalog** beside
+  **Filters** on the home page. The manager supports adding games, editing
+  details and developer and genre assignments, delisting, relisting, and
+  deleting. **Delete** is available for games with no purchase, library, or
+  review records. Use **Delist** to hide a game with player records while
+  preserving existing owners' access through **Owned**.
 
 ## Repository layout
 
@@ -87,12 +89,16 @@ accounts.
 
 ## Demonstrate CRUD operations
 
-| CRUD operation            | Home-page workflow                                                                     |
-| ------------------------- | -------------------------------------------------------------------------------------- |
-| **C** — Create (`INSERT`) | Buy a game to create a purchase and library entry, or select **Add game** as an admin. |
-| **R** — Read (`SELECT`)   | Search or filter the catalog, open a game card, or select **Owned**.                   |
-| **U** — Update (`UPDATE`) | Edit your review, or edit a game's price as an admin.                                  |
-| **D** — Delete (`DELETE`) | Select **Delete review** on a review you posted, then confirm.                         |
+| CRUD operation            | Home-page workflow                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------- |
+| **C** — Create (`INSERT`) | Buy a game to create a purchase and library entry, or select **Add game** as an admin.       |
+| **R** — Read (`SELECT`)   | Search or filter the catalog, open a game card, or select **Owned**.                         |
+| **U** — Update (`UPDATE`) | Edit your review, or edit a game's price as an admin.                                        |
+| **D** — Delete (`DELETE`) | Delete your review or use **Delete** and **Confirm delete** on an eligible game as an admin. |
 
 For an end-to-end player demo, acquire a listed game, find it under
 **Owned**, then write, edit, and delete a review from its card.
+
+For an admin CRUD demo, sign in as `catalogadmin`, open **Manage catalog**,
+and add a demo game. Find it in the public catalog, edit its price, then
+select **Delete** and **Confirm delete** before anyone acquires it.

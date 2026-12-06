@@ -5,7 +5,7 @@ import { formatPrice } from '@/lib/format';
 
 const endpoint = '/api/admin/catalog';
 const secondaryButton =
-  'min-h-11 cursor-pointer rounded-md border border-line px-3 text-sm font-semibold hover:bg-background disabled:cursor-wait disabled:opacity-60';
+  'min-h-11 cursor-pointer rounded-md border border-line px-3 text-sm font-semibold hover:bg-background disabled:cursor-not-allowed disabled:opacity-60';
 const primaryButton =
   'min-h-11 cursor-pointer rounded-md bg-accent-deep px-4 text-sm font-semibold text-foreground hover:bg-[#922029] disabled:cursor-wait disabled:opacity-60';
 const fieldClass =
@@ -160,10 +160,17 @@ function GameForm({ game, catalog, busy, error, onSave, onCancel }) {
 export default function CatalogManager({ busy, onChange, onSaving }) {
   const [view, setView] = useState(null);
   const [editor, setEditor] = useState(null);
+  const [deleteId, setDeleteId] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [version, setVersion] = useState(0);
   const opener = useRef(null);
+  const addButton = useRef(null);
+  const confirmation = useRef(null);
+
+  useEffect(() => {
+    if (deleteId) confirmation.current?.focus();
+  }, [deleteId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -179,11 +186,11 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
   }, [version]);
 
   useEffect(() => {
-    if (!editor && !busy && opener.current) {
+    if (!editor && !deleteId && !busy && opener.current) {
       opener.current.focus({ preventScroll: true });
       opener.current = null;
     }
-  }, [editor, busy]);
+  }, [editor, deleteId, busy]);
 
   function openEditor(game, trigger) {
     opener.current = trigger;
@@ -197,18 +204,31 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
     setError('');
   }
 
-  async function save(input, message) {
+  async function save(input, message, method = input.id ? 'PATCH' : 'POST') {
     if (busy) return;
     onSaving(true);
     setError('');
     setNotice('');
     try {
-      await catalogRequest({
-        method: input.id ? 'PATCH' : 'POST',
+      const result = await catalogRequest({
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       });
       if (editor) closeEditor();
+      if (method === 'DELETE') {
+        opener.current = addButton.current;
+        setDeleteId(null);
+        setView((current) => {
+          if (!current?.catalog) return current;
+          return {
+            catalog: {
+              ...current.catalog,
+              games: current.catalog.games.filter(({ id }) => id !== result.id),
+            },
+          };
+        });
+      }
       setVersion((previous) => previous + 1);
       onChange();
       setNotice(message);
@@ -220,6 +240,7 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
   }
 
   const catalog = view?.catalog;
+  const actionLocked = busy || Boolean(editor) || deleteId !== null;
   return (
     <section
       aria-label='Catalog administration'
@@ -227,8 +248,9 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
       <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
         {catalog && (
           <button
+            ref={addButton}
             type='button'
-            disabled={busy || Boolean(editor)}
+            disabled={actionLocked}
             className={primaryButton}
             onClick={(event) => openEditor(null, event.currentTarget)}>
             Add game
@@ -282,7 +304,7 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
             }
           />
         )}
-        {!editor && error && (
+        {!editor && !deleteId && error && (
           <p
             role='alert'
             className='mt-3 text-sm'>
@@ -291,6 +313,11 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
         )}
         {catalog && !catalog.games.length && (
           <p className='mt-4 text-sm text-muted'>No games in the catalog.</p>
+        )}
+        {catalog?.games.some((game) => !game.canDelete) && (
+          <p className='mt-3 text-sm text-muted'>
+            Games with player records can be delisted.
+          </p>
         )}
         {catalog?.games.length > 0 && (
           <ul
@@ -310,7 +337,7 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
                 <div className='flex flex-wrap gap-2'>
                   <button
                     type='button'
-                    disabled={busy || Boolean(editor)}
+                    disabled={actionLocked}
                     className={secondaryButton}
                     aria-label={`Edit ${game.title}`}
                     onClick={(event) => openEditor(game, event.currentTarget)}>
@@ -318,7 +345,7 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
                   </button>
                   <button
                     type='button'
-                    disabled={busy || Boolean(editor)}
+                    disabled={actionLocked}
                     className={secondaryButton}
                     aria-label={`${game.active ? 'Delist' : 'Relist'} ${game.title}`}
                     onClick={() =>
@@ -329,7 +356,62 @@ export default function CatalogManager({ busy, onChange, onSaving }) {
                     }>
                     {game.active ? 'Delist' : 'Relist'}
                   </button>
+                  <button
+                    type='button'
+                    disabled={actionLocked || !game.canDelete}
+                    className={secondaryButton}
+                    aria-label={`Delete ${game.title}`}
+                    onClick={(event) => {
+                      opener.current = event.currentTarget;
+                      setDeleteId(game.id);
+                      setError('');
+                      setNotice('');
+                    }}>
+                    Delete
+                  </button>
                 </div>
+                {deleteId === game.id && (
+                  <div
+                    ref={confirmation}
+                    role='group'
+                    tabIndex={-1}
+                    aria-label={`Confirm deletion of ${game.title}`}
+                    className='basis-full border-t border-line pt-3'>
+                    <p className='text-sm text-muted wrap-break-word'>
+                      Permanently delete{' '}
+                      <strong className='text-foreground'>{game.title}</strong>{' '}
+                      from the catalog?
+                    </p>
+                    <div className='mt-2 flex flex-wrap gap-2'>
+                      <button
+                        type='button'
+                        disabled={busy}
+                        className={primaryButton}
+                        onClick={() =>
+                          save({ id: game.id }, 'Game deleted.', 'DELETE')
+                        }>
+                        {busy ? 'Deleting…' : 'Confirm delete'}
+                      </button>
+                      <button
+                        type='button'
+                        disabled={busy}
+                        className={secondaryButton}
+                        onClick={() => {
+                          setDeleteId(null);
+                          setError('');
+                        }}>
+                        Cancel
+                      </button>
+                    </div>
+                    {error && (
+                      <p
+                        role='alert'
+                        className='mt-2 text-sm'>
+                        {error}
+                      </p>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
