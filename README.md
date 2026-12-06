@@ -59,6 +59,7 @@ From the repository root:
 ```cmd
 cd frontend
 npm ci
+npm run db:setup
 npm run dev
 ```
 
