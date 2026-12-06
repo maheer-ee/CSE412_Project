@@ -23,7 +23,7 @@ function CatalogChoices({ label, name, options, selected = [] }) {
   return (
     <fieldset className='min-w-0'>
       <legend className='text-sm font-semibold'>{label}</legend>
-      <div className='mt-1 max-h-40 overflow-y-auto rounded-md border border-line px-3 py-1'>
+      <div className='gamehub-scrollbar mt-1 max-h-40 overflow-y-auto rounded-md border border-line px-3 py-1'>
         {options.length ? (
           options.map(({ id, name: option }) => (
             <label
@@ -94,7 +94,7 @@ function GameForm({ game, catalog, busy, error, onSave, onCancel }) {
             name='description'
             rows={3}
             defaultValue={game?.description ?? ''}
-            className={fieldClass}
+            className={`gamehub-scrollbar ${fieldClass}`}
           />
         </label>
         <label className='text-sm font-semibold'>
@@ -157,18 +157,15 @@ function GameForm({ game, catalog, busy, error, onSave, onCancel }) {
   );
 }
 
-export default function CatalogManager({ onChange }) {
-  const [open, setOpen] = useState(false);
+export default function CatalogManager({ busy, onChange, onSaving }) {
   const [view, setView] = useState(null);
   const [editor, setEditor] = useState(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [version, setVersion] = useState(0);
   const opener = useRef(null);
 
   useEffect(() => {
-    if (!open) return;
     const controller = new AbortController();
     catalogRequest({ signal: controller.signal })
       .then((catalog) => {
@@ -179,7 +176,7 @@ export default function CatalogManager({ onChange }) {
           setView({ error: 'Could not load the catalog.' });
       });
     return () => controller.abort();
-  }, [open, version]);
+  }, [version]);
 
   useEffect(() => {
     if (!editor && !busy && opener.current) {
@@ -202,7 +199,7 @@ export default function CatalogManager({ onChange }) {
 
   async function save(input, message) {
     if (busy) return;
-    setBusy(true);
+    onSaving(true);
     setError('');
     setNotice('');
     try {
@@ -218,7 +215,7 @@ export default function CatalogManager({ onChange }) {
     } catch (error) {
       setError(error.message);
     } finally {
-      setBusy(false);
+      onSaving(false);
     }
   }
 
@@ -226,26 +223,9 @@ export default function CatalogManager({ onChange }) {
   return (
     <section
       aria-label='Catalog administration'
-      className='mt-6 rounded-xl border border-line bg-surface px-4 py-3 sm:px-6'>
+      className='mb-5 rounded-xl border border-line bg-surface px-4 py-3 sm:px-6'>
       <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
-        <button
-          type='button'
-          aria-expanded={open}
-          aria-controls='catalog-admin-panel'
-          disabled={busy}
-          className={secondaryButton}
-          onClick={() => {
-            setOpen(!open);
-            if (open) {
-              opener.current = null;
-              setEditor(null);
-              setError('');
-              setNotice('');
-            }
-          }}>
-          {open ? 'Close catalog manager' : 'Manage catalog'}
-        </button>
-        {open && catalog && (
+        {catalog && (
           <button
             type='button'
             disabled={busy || Boolean(editor)}
@@ -254,25 +234,21 @@ export default function CatalogManager({ onChange }) {
             Add game
           </button>
         )}
-        {open && (
-          <p
-            role='status'
-            className='text-sm text-muted'>
-            {notice}
-          </p>
-        )}
+        <p
+          role='status'
+          className={notice ? 'text-sm text-muted' : 'sr-only'}>
+          {notice}
+        </p>
       </div>
-      <div
-        id='catalog-admin-panel'
-        hidden={!open}>
-        {open && !view && (
+      <div>
+        {!view && (
           <p
             role='status'
             className='py-4 text-sm text-muted'>
             Loading catalog…
           </p>
         )}
-        {open && view?.error && (
+        {view?.error && (
           <div className='mt-4 flex flex-wrap items-center gap-2'>
             <p
               role='alert'
@@ -290,7 +266,7 @@ export default function CatalogManager({ onChange }) {
             </button>
           </div>
         )}
-        {open && catalog && editor && (
+        {catalog && editor && (
           <GameForm
             key={editor.game?.id ?? 'new'}
             catalog={catalog}
@@ -306,17 +282,17 @@ export default function CatalogManager({ onChange }) {
             }
           />
         )}
-        {open && !editor && error && (
+        {!editor && error && (
           <p
             role='alert'
             className='mt-3 text-sm'>
             {error}
           </p>
         )}
-        {open && catalog && !catalog.games.length && (
+        {catalog && !catalog.games.length && (
           <p className='mt-4 text-sm text-muted'>No games in the catalog.</p>
         )}
-        {open && catalog?.games.length > 0 && (
+        {catalog?.games.length > 0 && (
           <ul
             aria-label='All catalog games'
             className='mt-4 divide-y divide-line border-t border-line'>

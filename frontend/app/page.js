@@ -49,6 +49,11 @@ export default function Home() {
   const [filterError, setFilterError] = useState(false);
   const [selectedGame, setSelectedGame] = useState(null);
   const [catalogVersion, setCatalogVersion] = useState(0);
+  const [managerViewer, setManagerViewer] = useState(null);
+  const [managerSavingViewer, setManagerSavingViewer] = useState(null);
+  const admin = user?.role === 'Admin';
+  const managerOpen = admin && managerViewer === user;
+  const managerSaving = managerSavingViewer === user;
   const ownedViewer = ownedOnly ? user : null;
   const catalogRevision = ownedOnly ? ownershipChanges : null;
   const currentResult =
@@ -176,11 +181,6 @@ export default function Home() {
         </p>
       </header>
 
-      {user?.role === 'Admin' && (
-        <CatalogManager
-          onChange={() => setCatalogVersion((previous) => previous + 1)}
-        />
-      )}
       <section
         id='catalog'
         ref={catalogRef}
@@ -227,7 +227,7 @@ export default function Home() {
                   Search
                 </button>
               </div>
-              <div className='ml-auto flex items-center gap-2'>
+              <div className='ml-auto flex max-w-full flex-wrap items-center justify-end gap-2'>
                 <button
                   type='button'
                   aria-expanded={filtersOpen}
@@ -240,6 +240,17 @@ export default function Home() {
                     className={`size-2 border-r-2 border-b-2 border-muted transition-[rotate,margin] duration-300 motion-reduce:transition-none ${filtersOpen ? 'mt-1 rotate-[-135deg]' : '-mt-1 rotate-45'}`}
                   />
                 </button>
+                {admin && (
+                  <button
+                    type='button'
+                    aria-expanded={managerOpen}
+                    aria-controls='catalog-admin-panel'
+                    disabled={managerSaving}
+                    className='min-h-11 cursor-pointer rounded-md border border-transparent bg-white px-3 text-sm font-semibold text-black transition-colors hover:bg-[#ece8e5] aria-expanded:border-accent disabled:cursor-wait disabled:opacity-60 sm:px-4'
+                    onClick={() => setManagerViewer(managerOpen ? null : user)}>
+                    Manage Catalog
+                  </button>
+                )}
                 <button
                   type='button'
                   aria-pressed={ownedOnly}
@@ -309,6 +320,24 @@ export default function Home() {
             </div>
           </div>
         </form>
+
+        {admin && (
+          <div
+            id='catalog-admin-panel'
+            hidden={!managerOpen}>
+            {managerOpen && (
+              <CatalogManager
+                busy={managerSaving}
+                onChange={() => setCatalogVersion((previous) => previous + 1)}
+                onSaving={(saving) =>
+                  setManagerSavingViewer((viewer) =>
+                    saving ? user : viewer === user ? null : viewer,
+                  )
+                }
+              />
+            )}
+          </div>
+        )}
 
         {error && (
           <p
