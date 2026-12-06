@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "db:setup": "node --env-file-if-exists=.env.local scripts/setup-db.mjs",
+    "auth:setup": "node --env-file-if-exists=.env.local scripts/setup-auth.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

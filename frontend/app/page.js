@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import AccountActions from '@/components/account-actions';
 import { GameCard, GameCardDialog } from '@/components/game-card';
 
 const priceOptions = [
@@ -135,12 +136,15 @@ export default function Home() {
           <p className='mt-5 max-w-sm text-base leading-relaxed text-muted sm:text-lg'>
             A video game marketplace and personal library.
           </p>
-          <a
-            href='#catalog'
-            onClick={browseGames}
-            className='mt-7 inline-flex min-h-11 items-center rounded-md bg-accent-deep px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#922029]'>
-            Browse Games
-          </a>
+          <div className='mt-7 flex flex-wrap items-center gap-3'>
+            <a
+              href='#catalog'
+              onClick={browseGames}
+              className='inline-flex min-h-11 shrink-0 items-center rounded-md bg-accent-deep px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#922029]'>
+              Browse Games
+            </a>
+            <AccountActions />
+          </div>
         </div>
         <p className='bg-gamehub-stripes flex flex-wrap items-center gap-x-3 px-6 py-5 font-display text-2xl leading-tight font-bold tracking-tight text-[#10080a] sm:flex-col sm:items-start sm:justify-center sm:gap-0 sm:p-8 sm:text-[clamp(2rem,4.5vw,3.65rem)] lg:px-10'>
           <span>PLAY.</span>

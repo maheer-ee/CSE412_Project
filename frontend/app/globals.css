@@ -144,6 +144,12 @@ html:has(.game-card-dialog[open]) {
   animation: game-card-dim 440ms ease-out both;
 }
 
+.sign-in-card-dialog {
+  width: min(27rem, calc(100% - 1.5rem));
+  height: min(27rem, calc(100% - 2rem));
+  height: min(27rem, calc(100dvh - 2rem));
+}
+
 .game-card-dialog[data-closing]::backdrop {
   animation: game-card-undim 270ms ease-in both;
 }
