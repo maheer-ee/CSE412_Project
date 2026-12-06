@@ -1,27 +1,111 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GameCard, GameCardDialog } from '@/components/game-card';
+
+const priceOptions = [
+  { id: 'free', name: 'Free' },
+  { id: 'under-20', name: 'Under $20' },
+  { id: '20-plus', name: '$20 and up' },
+];
+
+function CatalogFilter({ name, label, placeholder, options, disabled }) {
+  return (
+    <label className='grid min-w-0 gap-2 text-sm font-medium'>
+      {label}
+      <span className='relative block'>
+        <select
+          name={name}
+          disabled={disabled}
+          className='min-h-11 w-full cursor-pointer appearance-none rounded-md border border-muted/50 bg-surface pr-10 pl-3 text-sm text-foreground disabled:cursor-default disabled:text-muted'>
+          <option value=''>{placeholder}</option>
+          {options.map(({ id, name }) => (
+            <option
+              key={id}
+              value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <span
+          aria-hidden='true'
+          className='pointer-events-none absolute top-1/2 right-4 -mt-1.5 size-2 rotate-45 border-r-2 border-b-2 border-muted'
+        />
+      </span>
+    </label>
+  );
+}
 
 export default function Home() {
   const [games, setGames] = useState(null);
   const [error, setError] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const [search, setSearch] = useState({ title: '' });
+  const [search, setSearch] = useState({});
+  const [filters, setFilters] = useState(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterError, setFilterError] = useState(false);
   const [selectedGame, setSelectedGame] = useState(null);
+  const catalogRef = useRef(null);
+  const hasSearch = Object.values(search).some(Boolean);
+  const activeFilterCount = ['genre', 'developer', 'price', 'year'].filter(
+    (name) => search[name],
+  ).length;
 
-  function loadSearch(title) {
+  function browseGames(event) {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+
+    const catalog = catalogRef.current;
+    if (!catalog) return;
+
+    event.preventDefault();
+    if (window.location.hash !== '#catalog') {
+      window.history.pushState(null, '', '#catalog');
+    }
+    catalog.focus({ preventScroll: true });
+    const reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    catalog.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
+  }
+
+  function loadSearch(criteria) {
     setGames(null);
     setError(false);
-    setSearch({ title });
+    setSearch(criteria);
   }
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadFilters() {
+      try {
+        const response = await fetch('/api/games/filters', {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('Catalog filters request failed');
+        const options = await response.json();
+        if (!controller.signal.aborted) setFilters(options);
+      } catch {
+        if (!controller.signal.aborted) setFilterError(true);
+      }
+    }
+
+    loadFilters();
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadCatalog() {
       try {
-        const params = new URLSearchParams({ q: search.title });
+        const params = new URLSearchParams(search);
         const response = await fetch(`/api/games?${params}`, {
           signal: controller.signal,
         });
@@ -53,8 +137,9 @@ export default function Home() {
           </p>
           <a
             href='#catalog'
+            onClick={browseGames}
             className='mt-7 inline-flex min-h-11 items-center rounded-md bg-accent-deep px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#922029]'>
-            Browse games
+            Browse Games
           </a>
         </div>
         <p className='bg-gamehub-stripes flex flex-wrap items-center gap-x-3 px-6 py-5 font-display text-2xl leading-tight font-bold tracking-tight text-[#10080a] sm:flex-col sm:items-start sm:justify-center sm:gap-0 sm:p-8 sm:text-[clamp(2rem,4.5vw,3.65rem)] lg:px-10'>
@@ -66,55 +151,120 @@ export default function Home() {
 
       <section
         id='catalog'
+        ref={catalogRef}
+        tabIndex={-1}
         aria-labelledby='catalog-heading'
         className='mt-10 scroll-mt-6 sm:mt-14'>
         <h2
           id='catalog-heading'
           className='mb-5 font-display text-2xl font-bold tracking-tight sm:text-3xl'>
-          Game catalog
+          Game Catalog
         </h2>
 
         <form
           role='search'
           aria-label='Game catalog'
-          className='mb-5 flex flex-wrap items-end gap-2 sm:gap-3'
+          className='mb-5'
+          onReset={() => loadSearch({})}
           onSubmit={(event) => {
             event.preventDefault();
-            loadSearch(searchText.trim());
+            const values = Object.fromEntries(
+              new FormData(event.currentTarget),
+            );
+            loadSearch({ ...values, q: values.q.trim() });
           }}>
-          <div className='min-w-[min(100%,13rem)] flex-1 sm:max-w-sm'>
+          <div>
             <label
               htmlFor='game-search'
               className='mb-2 block text-sm font-medium'>
-              Search by title
+              Search by title, genre, or developer
             </label>
-            <input
-              id='game-search'
-              type='search'
-              name='q'
-              value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
-              maxLength={150}
-              placeholder='Enter a game title'
-              className='min-h-11 w-full rounded-md border border-muted/50 bg-surface px-3 text-foreground placeholder:text-muted'
-            />
+            <div className='flex items-center gap-2'>
+              <input
+                id='game-search'
+                type='search'
+                name='q'
+                maxLength={150}
+                placeholder='Try Orbit, Puzzle, or Northstar Games'
+                className='min-h-11 min-w-0 flex-1 rounded-md border border-muted/50 bg-surface px-3 text-foreground placeholder:text-muted sm:max-w-md'
+              />
+              <button
+                type='submit'
+                className='min-h-11 shrink-0 cursor-pointer rounded-md bg-accent-deep px-3 text-sm font-semibold transition-colors hover:bg-[#922029] sm:px-4'>
+                Search
+              </button>
+              <button
+                type='button'
+                aria-expanded={filtersOpen}
+                aria-controls='catalog-filters'
+                className='ml-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-line px-3 text-sm font-semibold transition-colors hover:bg-surface sm:gap-2.5 sm:px-4'
+                onClick={() => setFiltersOpen((open) => !open)}>
+                Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+                <span
+                  aria-hidden='true'
+                  className={`size-2 border-r-2 border-b-2 border-muted transition-[rotate,margin] duration-300 motion-reduce:transition-none ${filtersOpen ? 'mt-1 rotate-[-135deg]' : '-mt-1 rotate-45'}`}
+                />
+              </button>
+            </div>
           </div>
-          <button
-            type='submit'
-            className='min-h-11 rounded-md bg-accent-deep px-4 text-sm font-semibold transition-colors hover:bg-[#922029]'>
-            Search
-          </button>
-          {search.title && (
+          {hasSearch && (
             <button
-              type='button'
-              className='min-h-11 rounded-md border border-line px-4 text-sm font-semibold transition-colors hover:bg-surface'
-              onClick={() => {
-                setSearchText('');
-                loadSearch('');
-              }}>
+              type='reset'
+              className='mt-4 min-h-11 cursor-pointer rounded-md border border-line px-4 text-sm font-semibold transition-colors hover:bg-surface'>
               Clear search
             </button>
           )}
+          <div
+            id='catalog-filters'
+            className='catalog-filter-panel'
+            data-open={filtersOpen}
+            inert={!filtersOpen}>
+            <div className='min-h-0 overflow-hidden'>
+              <div className='px-1.5 pt-4 pb-1.5'>
+                <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+                  <CatalogFilter
+                    name='genre'
+                    label='Genre'
+                    placeholder='All genres'
+                    options={filters?.genres ?? []}
+                    disabled={!filters}
+                  />
+                  <CatalogFilter
+                    name='developer'
+                    label='Developer'
+                    placeholder='All developers'
+                    options={filters?.developers ?? []}
+                    disabled={!filters}
+                  />
+                  <CatalogFilter
+                    name='price'
+                    label='Price'
+                    placeholder='Any price'
+                    options={priceOptions}
+                  />
+                  <CatalogFilter
+                    name='year'
+                    label='Release year'
+                    placeholder='Any year'
+                    options={
+                      filters?.years.map((year) => ({
+                        id: year,
+                        name: year,
+                      })) ?? []
+                    }
+                    disabled={!filters}
+                  />
+                </div>
+                {filterError && (
+                  <p
+                    role='status'
+                    className='mt-3 text-sm text-muted'>
+                    Could not load genre, developer, or release-year options.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
         </form>
 
         {error && (
@@ -131,9 +281,7 @@ export default function Home() {
             className='mb-4 text-sm wrap-break-word text-muted'>
             {games === null
               ? 'Loading games…'
-              : search.title
-                ? `${games.length} ${games.length === 1 ? 'game' : 'games'} found for “${search.title}”.`
-                : `${games.length} ${games.length === 1 ? 'game' : 'games'} available.`}
+              : `${games.length} ${games.length === 1 ? 'game' : 'games'} ${hasSearch ? 'found' : 'available'}.`}
           </p>
         )}
 

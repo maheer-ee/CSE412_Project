@@ -10,6 +10,25 @@ function formatDate(date) {
   return dateFormatter.format(new Date(date));
 }
 
+function RatingStars({ rating }) {
+  return (
+    <span
+      aria-hidden='true'
+      className='inline-flex shrink-0 gap-0.5'>
+      {Array.from({ length: 5 }, (_, index) => {
+        const fill = Math.max(0, Math.min(1, Number(rating) - index));
+        return (
+          <span
+            key={index}
+            className='rating-star'
+            style={{ '--rating-fill': `${fill * 100}%` }}
+          />
+        );
+      })}
+    </span>
+  );
+}
+
 export default function GameDetailsContent({ game, compact = false }) {
   const Title = compact ? 'h2' : 'h1';
   const ReviewHeading = compact ? 'h3' : 'h2';
@@ -88,13 +107,14 @@ export default function GameDetailsContent({ game, compact = false }) {
         <ReviewHeading
           id={reviewsId}
           className='font-display text-2xl font-bold tracking-tight sm:text-3xl'>
-          Player reviews
+          Player Reviews
         </ReviewHeading>
         {game.reviews.length === 0 ? (
           <p className='mt-3 text-muted'>No player reviews yet.</p>
         ) : (
           <>
-            <p className='mt-2 text-sm text-muted'>
+            <p className='mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted'>
+              <RatingStars rating={game.average_rating} />
               <span className='font-semibold tabular-nums text-foreground'>
                 {game.average_rating} out of 5
               </span>
@@ -116,8 +136,9 @@ export default function GameDetailsContent({ game, compact = false }) {
                     <ReviewerHeading className='font-semibold wrap-break-word'>
                       {review.username}
                     </ReviewerHeading>
-                    <p className='text-sm tabular-nums text-muted'>
-                      {review.rating}/5 ·{' '}
+                    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums text-muted'>
+                      <RatingStars rating={review.rating} />
+                      <span className='sr-only'>{review.rating} out of 5</span>
                       <time dateTime={review.date}>
                         {formatDate(review.date)}
                       </time>

@@ -2,11 +2,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import GameDetailsContent from '@/components/game-details';
-import { findGame, isGameId } from '@/lib/games';
+import { findGame, isCatalogId } from '@/lib/games';
 
 async function GameDetails({ params }) {
   const { id } = await params;
-  if (!isGameId(id)) notFound();
+  if (!isCatalogId(id)) notFound();
 
   let game;
   try {

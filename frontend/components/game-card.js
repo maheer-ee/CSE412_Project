@@ -162,7 +162,7 @@ export function GameCardDialog({ gameId, title, trigger, onClose }) {
               <div className='game-card-back-toolbar'>
                 <button
                   type='button'
-                  className='min-h-10 rounded-md border border-muted/40 px-3 text-sm font-semibold transition-colors hover:bg-background'
+                  className='min-h-10 cursor-pointer rounded-md border border-muted/40 px-3 text-sm font-semibold transition-colors hover:bg-background'
                   onClick={closeCard}>
                   Close card
                 </button>

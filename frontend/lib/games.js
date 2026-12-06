@@ -1,6 +1,6 @@
 import pool from '@/lib/db';
 
-export function isGameId(id) {
+export function isCatalogId(id) {
   return /^[1-9]\d{0,9}$/.test(id) && Number(id) <= 2147483647;
 }
 

@@ -51,6 +51,27 @@ html:has(.game-card-dialog[open]) {
   overflow: hidden;
 }
 
+.catalog-filter-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-inline: -0.375rem;
+  opacity: 0;
+  transition:
+    grid-template-rows 270ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 180ms ease-out;
+}
+
+.catalog-filter-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-filter-panel {
+    transition: none;
+  }
+}
+
 .game-card-trigger {
   display: block;
   width: 100%;
@@ -206,6 +227,28 @@ html:has(.game-card-dialog[open]) {
   margin-top: 1.25rem;
   border-block: 1px solid var(--color-line);
   padding-block: 1rem;
+}
+
+.rating-star {
+  width: 0.875rem;
+  height: 0.875rem;
+  background: linear-gradient(
+    90deg,
+    var(--color-accent) var(--rating-fill),
+    var(--color-foreground) var(--rating-fill)
+  );
+  clip-path: polygon(
+    50% 0%,
+    64% 35%,
+    100% 38%,
+    73% 63%,
+    81% 100%,
+    50% 80%,
+    19% 100%,
+    27% 63%,
+    0% 38%,
+    36% 35%
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {
