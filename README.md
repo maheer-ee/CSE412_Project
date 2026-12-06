@@ -29,15 +29,15 @@ handlers connect to the Phase 2 PostgreSQL database through node-postgres
 
 ## Repository layout
 
-| Path | Contents |
-| --- | --- |
-| [`frontend/app/`](frontend/app/) | Home page, theme, and API route handlers |
-| [`frontend/components/`](frontend/components/) | Game cards, account controls, reviews, purchases, and catalog manager |
-| [`frontend/lib/`](frontend/lib/) | PostgreSQL connection and shared application code |
-| [`frontend/scripts/`](frontend/scripts/) | Database and account setup |
-| [`database/setup_schema/`](database/setup_schema/) | Phase 2 table definitions and constraints |
-| [`database/populate_data/`](database/populate_data/) | Sample data |
-| [`database/check_population.sql`](database/check_population.sql) | Queries for verifying the sample data |
+| Path                                                             | Contents                                                              |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [`frontend/app/`](frontend/app/)                                 | Home page, theme, and API route handlers                              |
+| [`frontend/components/`](frontend/components/)                   | Game cards, account controls, reviews, purchases, and catalog manager |
+| [`frontend/lib/`](frontend/lib/)                                 | PostgreSQL connection and shared application code                     |
+| [`frontend/scripts/`](frontend/scripts/)                         | Database and account setup                                            |
+| [`database/setup_schema/`](database/setup_schema/)               | Phase 2 table definitions and constraints                             |
+| [`database/populate_data/`](database/populate_data/)             | Sample data                                                           |
+| [`database/check_population.sql`](database/check_population.sql) | Queries for verifying the sample data                                 |
 
 ## Run locally
 
@@ -77,22 +77,22 @@ The setup command initializes the seeded player, creates the local admin, and
 generates a session secret when needed. It saves generated passwords in
 `frontend/.env.local` and preserves existing account passwords.
 
-| Account | Username | Password in `.env.local` |
-| --- | --- | --- |
-| Player | `gridrunner` | `GAMEHUB_DEMO_PASSWORD` |
-| Admin | `catalogadmin` | `GAMEHUB_ADMIN_PASSWORD` |
+| Account | Username       | Password in `.env.local` |
+| ------- | -------------- | ------------------------ |
+| Player  | `gridrunner`   | `GAMEHUB_DEMO_PASSWORD`  |
+| Admin   | `catalogadmin` | `GAMEHUB_ADMIN_PASSWORD` |
 
 For player-only setup, use `npm run auth:setup`. Sign out before switching
 accounts.
 
-## Demonstrate database operations
+## Demonstrate CRUD operations
 
-| Operation | Home-page workflow |
-| --- | --- |
-| Query | Search or filter the catalog, open a game card, or select **Owned**. |
-| Insert | Buy a game to create a purchase and library entry, or select **Add game** as an admin. |
-| Update | Edit your review, or edit a game's price as an admin. |
-| Delete | Select **Delete review** on a review you posted, then confirm. |
+| CRUD operation            | Home-page workflow                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| **C** — Create (`INSERT`) | Buy a game to create a purchase and library entry, or select **Add game** as an admin. |
+| **R** — Read (`SELECT`)   | Search or filter the catalog, open a game card, or select **Owned**.                   |
+| **U** — Update (`UPDATE`) | Edit your review, or edit a game's price as an admin.                                  |
+| **D** — Delete (`DELETE`) | Select **Delete review** on a review you posted, then confirm.                         |
 
 For an end-to-end player demo, acquire a listed game, find it under
 **Owned**, then write, edit, and delete a review from its card.
