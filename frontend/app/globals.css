@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-background: #131012;
+  --color-surface: #211b1e;
+  --color-foreground: #f3edeb;
+  --color-muted: #bfb2b5;
+  --color-line: #3b3034;
+  --color-accent: #e4313b;
+  --color-accent-deep: #ad2029;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-tektur);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+
+  ::selection {
+    @apply bg-accent-deep text-foreground;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-foreground);
+    outline-offset: 4px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility bg-gamehub-stripes {
+  background-color: var(--color-accent);
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 11px,
+      rgb(0 0 0 / 14%) 11px 13px
+    ),
+    linear-gradient(145deg, var(--color-accent), var(--color-accent-deep));
 }
